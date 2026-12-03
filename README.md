@@ -62,37 +62,37 @@ The chatbot interface is designed to support:
 
 The main Célune storefront featuring its celestial-inspired design and signature jewellery.
 
-![Célune Homepage](screenshots/homepage.png)
+![Célune Homepage](homepage.png)
 
 ### Jewellery Shop
 
 Explore the jewellery collection with constellation-inspired categories and product cards.
 
-![Célune Jewellery Shop](screenshots/jewellery-shop.png)
+![Célune Jewellery Shop](jewellery-shop.png)
 
 ### Two Skies, One Moon
 
 Enter details for two individuals to explore their celestial connection.
 
-![Two Skies One Moon](screenshots/two-skies-form.png)
+![Two Skies One Moon](two-skies-form.png)
 
 ### Shared Celestial Sky
 
 A visual interpretation of two individuals' constellations and their shared moon phase.
 
-![Shared Celestial Sky](screenshots/shared-celestial-sky.png)
+![Shared Celestial Sky](shared-celestial-sky.png)
 
 ### The Shared Moon Set
 
 A complementary jewellery set inspired by two individuals' celestial identities.
 
-![The Shared Moon Set](screenshots/shared-moon-set.png)
+![The Shared Moon Set](shared-moon-set.png)
 
 ### Célune Concierge
 
 The integrated AI jewellery chatbot interface.
 
-![Célune Concierge Chatbot](screenshots/chatbot.png)
+![Célune Concierge Chatbot](chatbot.png)
 
 ## 🛠️ Tools & Technologies
 
