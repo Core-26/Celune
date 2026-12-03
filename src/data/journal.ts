@@ -1,3 +1,5 @@
+import { HERO_IMAGE, WATER_IMAGE, ORION_IMAGE, BONDS_IMAGE } from './products';
+
 export interface JournalArticle {
   id: string;
   title: string;
@@ -18,7 +20,7 @@ export const JOURNAL_ARTICLES: JournalArticle[] = [
     readTime: '4 min read',
     date: 'Autumn Equinox',
     excerpt: 'How the perpetual shift between light and shadow shapes our sculptural silhouettes and gemstone selections.',
-    image: '/src/assets/images/celune_hero_necklace_1790578543506.jpg',
+    image: HERO_IMAGE,
     quote: '"The moon does not fight the darkness; it simply allows the light to find its natural geometry."',
     content: [
       'For millennia, humanity has looked upward to measure time not by ticking hands, but by the quiet expansion and contraction of lunar silver. Each phase carries its own architectural language.',
@@ -33,7 +35,7 @@ export const JOURNAL_ARTICLES: JournalArticle[] = [
     readTime: '5 min read',
     date: 'Full Moon Cycle',
     excerpt: 'Liquid reflections in precious metals: tracing the unseen gravitational pulse connecting ocean swells to celestial paths.',
-    image: '/src/assets/images/celune_pearl_water_1790578580617.jpg',
+    image: WATER_IMAGE,
     quote: '"Water remembers every movement, yet never holds a rigid posture."',
     content: [
       'The moon pulls upon the vast waters of our planet twice daily with patient, inescapable devotion. It is the most tangible proof that things separated by unimaginable distance remain intimately bonded.',
@@ -48,7 +50,7 @@ export const JOURNAL_ARTICLES: JournalArticle[] = [
     readTime: '6 min read',
     date: 'Solstice Night',
     excerpt: 'The mythology and astrometry behind Orion, Cassiopeia, and the twin stars of Gemini.',
-    image: '/src/assets/images/celune_orion_pendant_1790578557354.jpg',
+    image: ORION_IMAGE,
     quote: '"To look at a constellation is to read a map drawn by our ancestors across millions of light years."',
     content: [
       'When sailors steered across open oceans without compass or shore in sight, the stars were not mere decoration; they were life, destination, and sanctuary.',
@@ -63,7 +65,7 @@ export const JOURNAL_ARTICLES: JournalArticle[] = [
     readTime: '3 min read',
     date: 'New Moon',
     excerpt: 'Why the most meaningful paired jewelry pieces are complementary rather than carbon copies.',
-    image: '/src/assets/images/celune_bonds_pair_1790578569137.jpg',
+    image: BONDS_IMAGE,
     quote: '"Two people who share a bond do not possess identical souls; they offer each other what the other admires."',
     content: [
       'Traditional matching jewelry often relies on duplicate pieces—two identical rings or twin necklaces. At Célune, our Bonds philosophy takes inspiration from the cosmos.',

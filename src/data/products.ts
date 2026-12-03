@@ -1,9 +1,13 @@
 import { Product } from '../types';
+import heroNecklaceImg from '../assets/images/celune_hero_necklace_1790578543506.jpg';
+import orionPendantImg from '../assets/images/celune_orion_pendant_1790578557354.jpg';
+import bondsPairImg from '../assets/images/celune_bonds_pair_1790578569137.jpg';
+import pearlWaterImg from '../assets/images/celune_pearl_water_1790578580617.jpg';
 
-export const HERO_IMAGE = '/src/assets/images/celune_hero_necklace_1790578543506.jpg';
-export const ORION_IMAGE = '/src/assets/images/celune_orion_pendant_1790578557354.jpg';
-export const BONDS_IMAGE = '/src/assets/images/celune_bonds_pair_1790578569137.jpg';
-export const WATER_IMAGE = '/src/assets/images/celune_pearl_water_1790578580617.jpg';
+export const HERO_IMAGE = heroNecklaceImg;
+export const ORION_IMAGE = orionPendantImg;
+export const BONDS_IMAGE = bondsPairImg;
+export const WATER_IMAGE = pearlWaterImg;
 
 export const PRODUCTS: Product[] = [
   {

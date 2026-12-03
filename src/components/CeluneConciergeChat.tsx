@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, Sparkles, RefreshCw, Minus } from 'lucide-react';
+import { X, Send, Sparkles, RefreshCw } from 'lucide-react';
 
 interface ChatMessage {
   id: string;
@@ -7,8 +7,6 @@ interface ChatMessage {
   text: string;
   timestamp: string;
 }
-
-const N8N_WEBHOOK_URL = 'https://deepika16.app.n8n.cloud/webhook/697b9a8e-cc34-48bd-978a-f1b734b920a7/chat';
 
 export const CeluneConciergeChat: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -47,9 +45,8 @@ export const CeluneConciergeChat: React.FC = () => {
     }
   }, [messages, isOpen]);
 
-  const handleSendMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = inputMessage.trim();
+  const sendText = async (rawText: string) => {
+    const trimmed = rawText.trim();
     if (!trimmed || isLoading) return;
 
     const userMsg: ChatMessage = {
@@ -64,74 +61,52 @@ export const CeluneConciergeChat: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Send chat payload to n8n webhook
-      // Standard n8n chat node expects { chatInput: message, sessionId } or { message, sessionId }
-      const response = await fetch(N8N_WEBHOOK_URL, {
+      const response = await fetch('/api/concierge', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          Accept: 'application/json'
         },
         body: JSON.stringify({
-          chatInput: trimmed,
           message: trimmed,
-          text: trimmed,
-          sessionId: sessionId,
-          metadata: {
-            brand: 'Célune',
-            source: 'web_storefront'
-          }
+          sessionId
         })
       });
 
       if (!response.ok) {
-        throw new Error(`Concierge service responded with status ${response.status}`);
+        throw new Error(`Concierge status ${response.status}`);
       }
 
-      const data = await response.json().catch(async () => {
-        const text = await response.text();
-        return { output: text };
-      });
-
-      // Extract response message string gracefully from different n8n chat node return shapes
-      let botResponseText = '';
-      if (typeof data === 'string') {
-        botResponseText = data;
-      } else if (data && typeof data.output === 'string') {
-        botResponseText = data.output;
-      } else if (data && typeof data.response === 'string') {
-        botResponseText = data.response;
-      } else if (data && typeof data.text === 'string') {
-        botResponseText = data.text;
-      } else if (data && typeof data.message === 'string') {
-        botResponseText = data.message;
-      } else if (Array.isArray(data) && data.length > 0) {
-        const first = data[0];
-        botResponseText = first.output || first.text || first.response || JSON.stringify(first);
-      } else {
-        botResponseText = JSON.stringify(data);
-      }
+      const data = await response.json();
+      const botResponseText =
+        typeof data?.reply === 'string' && data.reply.trim()
+          ? data.reply.trim()
+          : 'Thank you for consulting Célune. How else may I assist your celestial discovery?';
 
       const botMsg: ChatMessage = {
         id: `bot-${Date.now()}`,
         sender: 'bot',
-        text: botResponseText || 'Thank you for consulting Célune. How else may I assist your celestial discovery?',
+        text: botResponseText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    } catch (err: any) {
-      console.error('n8n concierge chat error:', err);
-      const errorMsg: ChatMessage = {
-        id: `bot-err-${Date.now()}`,
+    } catch {
+      const fallbackMsg: ChatMessage = {
+        id: `bot-fallback-${Date.now()}`,
         sender: 'bot',
-        text: 'Our atelier connection is momentarily faint under heavy celestial transit. Please try again in a moment, or visit our Salon on Place Vendôme.',
+        text: 'Our atelier connection is momentarily quiet. You may explore our Signature Lunar Constellation Collection or use the Two Skies, One Moon builder directly above.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => [...prev, fallbackMsg]);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSendMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await sendText(inputMessage);
   };
 
   const handleClearHistory = () => {
@@ -170,7 +145,6 @@ export const CeluneConciergeChat: React.FC = () => {
       {/* Floating Luxury Chat Window */}
       {isOpen && (
         <div className="w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-[#070B14] border border-[#D6B27C]/35 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl animate-fadeIn">
-          
           {/* Header */}
           <div className="p-4 bg-[#0B101E] border-b border-white/[0.08] flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -217,10 +191,10 @@ export const CeluneConciergeChat: React.FC = () => {
             ].map((chip) => (
               <button
                 key={chip}
-                onClick={() => {
-                  setInputMessage(chip);
-                }}
-                className="px-2.5 py-1 border border-white/10 hover:border-[#D6B27C]/50 hover:text-[#D6B27C] bg-[#0B101E] whitespace-nowrap transition-colors cursor-pointer"
+                type="button"
+                disabled={isLoading}
+                onClick={() => sendText(chip)}
+                className="px-2.5 py-1 border border-white/10 hover:border-[#D6B27C]/50 hover:text-[#D6B27C] bg-[#0B101E] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
               >
                 {chip}
               </button>
@@ -279,9 +253,8 @@ export const CeluneConciergeChat: React.FC = () => {
 
           {/* Quiet Trust Bar */}
           <div className="px-3 py-1.5 bg-[#060910] text-[9px] text-center text-[#64748B] tracking-wider uppercase font-light">
-            Powered by Célune n8n Intelligent Agent
+            Célune Haute Joaillerie · Paris &amp; Geneva
           </div>
-
         </div>
       )}
     </div>

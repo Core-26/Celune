@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Heart, ShoppingBag, ShieldCheck, Truck, Sparkles, ArrowRight } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { MetalFinish, Product } from '../types';
@@ -21,6 +21,15 @@ export const ProductDetailModal: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [activeImageTab, setActiveImageTab] = useState<'primary' | 'secondary'>('primary');
+
+  useEffect(() => {
+    if (product) {
+      setSelectedMetal(product.availableMetals[0] || '18k White Gold');
+      setSelectedSize(product.sizes?.[0] || '');
+      setQuantity(1);
+      setActiveImageTab('primary');
+    }
+  }, [product?.id]);
 
   if (!product) return null;
 
