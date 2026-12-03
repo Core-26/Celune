@@ -14,6 +14,7 @@ This project was developed as part of an Agentic AI workshop. An n8n workflow wa
 
 The website combines an elegant jewellery shopping interface with an integrated chatbot to provide an interactive user experience.
 
+
 ## ✨ Features
 
 - Celestial-inspired jewellery website design
