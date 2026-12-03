@@ -127,19 +127,19 @@ The project demonstrates how workflow automation and AI development tools can su
 
 ## 📌 Project Information
 
-Detail                                          Description
 
-Project Name                                    Célune
 
-Project Type                                    Agentic AI Workshop Project
+Project Name:                                   Célune
 
-Domain                                          Jewellery / E-commerce
+Project Type:                                   Agentic AI Workshop Project
 
-Development Approach                            AI-assisted website generation
+Domain:                                    Jewellery / E-commerce
 
-Workflow Tool                                   n8n
+Development Approach:                          AI-assisted website generation
 
-Website Generation Tool                         Google AI Studio
+Workflow Tool:                           n8n
+
+Website Generation Tool:                         Google AI Studio
 
 ## 👩‍💻 Author
 
