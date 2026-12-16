@@ -15,6 +15,9 @@ interface ShopContextType {
   clearCart: () => void;
   cartSubtotal: number;
   cartCount: number;
+  promoDiscountPercent: number;
+  applyPromoCode: (code: string) => boolean;
+  clearPromoCode: () => void;
 
   wishlistIds: string[];
   toggleWishlist: (productId: string) => void;
@@ -79,6 +82,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [];
     }
   });
+  const [promoDiscountPercent, setPromoDiscountPercent] = useState<number>(0);
 
   // Wishlist
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
@@ -248,17 +252,23 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     customMeta?: Partial<CartItem>
   ) => {
     const defaultSize = size || (product.sizes ? product.sizes[0] : undefined);
-    const existingIndex = cartItems.findIndex(
-      (item) => item.productId === product.id && item.selectedMetal === metal && item.selectedSize === defaultSize
-    );
+    setCartItems((prev) => {
+      const existingIndex = prev.findIndex(
+        (item) =>
+          item.productId === product.id &&
+          item.selectedMetal === metal &&
+          item.selectedSize === defaultSize &&
+          Boolean(item.isSharedSkySet) === Boolean(customMeta?.isSharedSkySet)
+      );
 
-    if (existingIndex > -1) {
-      const updated = [...cartItems];
-      updated[existingIndex].quantity += quantity;
-      setCartItems(updated);
-    } else {
+      if (existingIndex > -1) {
+        return prev.map((item, idx) =>
+          idx === existingIndex ? { ...item, quantity: item.quantity + quantity } : item
+        );
+      }
+
       const newItem: CartItem = {
-        id: `${product.id}-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+        id: `${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         productId: product.id,
         product,
         selectedMetal: metal,
@@ -266,8 +276,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         quantity,
         ...customMeta
       };
-      setCartItems((prev) => [newItem, ...prev]);
-    }
+      return [newItem, ...prev];
+    });
     showToast(`Added ${product.name} to your private collection`);
     setIsCartOpen(true);
   };
@@ -290,7 +300,22 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   };
 
-  const clearCart = () => setCartItems([]);
+  const clearCart = () => {
+    setCartItems([]);
+    setPromoDiscountPercent(0);
+  };
+
+  const applyPromoCode = (code: string): boolean => {
+    const normalized = code.trim().toUpperCase();
+    if (normalized === 'LUNAR10' || normalized === 'CELUNE') {
+      setPromoDiscountPercent(10);
+      showToast('10% Lunar Atelier privilege applied');
+      return true;
+    }
+    return false;
+  };
+
+  const clearPromoCode = () => setPromoDiscountPercent(0);
 
   const cartSubtotal = cartItems.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
@@ -328,9 +353,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast('Shared sky removed');
   };
 
-  const placeOrder = (details: Order['shippingDetails'], discountPercent = 0): Order => {
+  const placeOrder = (details: Order['shippingDetails'], discountPercent?: number): Order => {
+    const effectiveDiscountPercent = discountPercent ?? promoDiscountPercent;
     const subtotal = cartSubtotal;
-    const discount = Math.round(subtotal * (discountPercent / 100));
+    const discount = Math.round(subtotal * (effectiveDiscountPercent / 100));
     const shipping = 0; // Complimentary luxury courier delivery
     const total = subtotal - discount + shipping;
 
@@ -370,6 +396,9 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearCart,
         cartSubtotal,
         cartCount,
+        promoDiscountPercent,
+        applyPromoCode,
+        clearPromoCode,
         wishlistIds,
         toggleWishlist,
         isInWishlist,

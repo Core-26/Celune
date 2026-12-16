@@ -9,9 +9,13 @@ export const CheckoutModal: React.FC = () => {
     setIsCheckoutOpen,
     cartItems,
     cartSubtotal,
+    promoDiscountPercent,
     placeOrder,
     user
   } = useShop();
+
+  const discountAmount = promoDiscountPercent > 0 ? Math.round(cartSubtotal * (promoDiscountPercent / 100)) : 0;
+  const finalTotal = cartSubtotal - discountAmount;
 
   const [step, setStep] = useState<'details' | 'confirmation'>('details');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -208,9 +212,10 @@ export const CheckoutModal: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 bg-[#D6B27C] hover:bg-[#E5C79A] text-[#070B14] transition-colors text-xs tracking-[0.2em] uppercase font-medium cursor-pointer shadow-xl shadow-black/40"
+                disabled={cartItems.length === 0}
+                className="w-full py-3.5 bg-[#D6B27C] hover:bg-[#E5C79A] disabled:opacity-40 text-[#070B14] transition-colors text-xs tracking-[0.2em] uppercase font-medium cursor-pointer shadow-xl shadow-black/40"
               >
-                Confirm Atelier Commission (${cartSubtotal.toLocaleString()})
+                Confirm Atelier Commission (${finalTotal.toLocaleString()})
               </button>
             </form>
 
@@ -243,13 +248,19 @@ export const CheckoutModal: React.FC = () => {
                   <span>Subtotal:</span>
                   <span className="font-mono text-white">${cartSubtotal.toLocaleString()}</span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-[#D6B27C]">
+                    <span>Atelier Privilege ({promoDiscountPercent}%):</span>
+                    <span className="font-mono">-${discountAmount.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Insured Courier:</span>
                   <span className="text-[#D6B27C] uppercase">Complimentary</span>
                 </div>
                 <div className="flex justify-between text-sm text-white font-medium pt-2 border-t border-white/[0.06]">
                   <span className="font-serif">Total:</span>
-                  <span className="font-mono">${cartSubtotal.toLocaleString()}</span>
+                  <span className="font-mono">${finalTotal.toLocaleString()}</span>
                 </div>
               </div>
 

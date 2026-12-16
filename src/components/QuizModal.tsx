@@ -64,8 +64,45 @@ export const QuizModal: React.FC = () => {
     }
   };
 
-  // Recommendations based on user answers
-  const recommendedProducts: Product[] = PRODUCTS.slice(0, 3);
+  // Dynamically score recommendations based on user answers
+  const recommendedProducts: Product[] = [...PRODUCTS]
+    .map((p) => {
+      let score = 0;
+      const callLower = answers.call.toLowerCase();
+      if (
+        (callLower === 'moon' && (p.collection === 'moon' || p.moonPhase.toLowerCase().includes('moon'))) ||
+        ((callLower === 'water' || callLower === 'tides') && p.collection === 'water') ||
+        ((callLower === 'stars' || callLower === 'constellations') && p.collection === 'constellations') ||
+        (callLower === 'minimal celestial' && p.isSignature)
+      ) {
+        score += 3;
+      }
+
+      const typeLower = answers.jewelryType.toLowerCase();
+      if (typeLower === 'matching set' && (p.collection === 'bonds' || p.complementaryProductId)) {
+        score += 3;
+      } else if (p.category === typeLower) {
+        score += 4;
+      }
+
+      const finishLower = answers.finish.toLowerCase();
+      if (finishLower === 'silver' && (p.availableMetals.includes('18k White Gold') || p.availableMetals.includes('Platinum 950'))) {
+        score += 2;
+      } else if (finishLower === 'gold' && p.availableMetals.includes('18k Yellow Gold')) {
+        score += 2;
+      } else if (finishLower === 'rose gold' && p.availableMetals.includes('18k Rose Gold')) {
+        score += 2;
+      }
+
+      if (answers.recipient !== 'Myself' && p.collection === 'bonds') {
+        score += 1;
+      }
+
+      return { product: p, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((entry) => entry.product);
 
   const resetQuiz = () => {
     setStep(1);

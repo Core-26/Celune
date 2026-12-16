@@ -78,80 +78,77 @@ Signature Experiences:
 - "Two Skies, One Moon": Enter two birth dates to synthesize a Shared Moon, poetic story, and "The Shared Moon Set" (10% off paired pieces).
 - Atelier Privilege Code: LUNAR10 (10% off).
 - Complimentary armored white-glove delivery, 30-day Solstice exchange privilege, and lifetime diamond & pearl warranty.
-Keep answers concise (2–4 sentences unless asked for details), serene, and helpful.
+Keep answers concise (2–4 sentences unless asked for details), serene, and helpful. Write in clean plain text without markdown symbols like ** or *.
 `;
 
-function generateLocalAtelierReply(message: string): string {
-  const q = message.toLowerCase();
+let n8nUnavailableUntil = 0;
 
-  if (q.includes('necklace') || q.includes('pendant')) {
-    return 'For necklaces, our signature Orion Crescent Necklace ($1,850 in 18k White Gold with VVS1 diamonds) and the five-diamond Cassiopeia Star Necklace ($2,450 in Platinum 950) are luminous choices. If you prefer pearl and water silhouettes, the Pisces Moon Pendant ($1,420) pairs an 8.5mm Akoya pearl with fluid platinum contours.';
-  }
-
-  if (q.includes('ring') || q.includes('band') || q.includes('solitaire')) {
-    return 'Our ring vault features the Leo Full Moon Ring ($1,980) in 18k Yellow Gold with a 2.4ct blue-flash moonstone, the undulating Thalassa Wave Solitaire ($2,350) set with sea-foam aquamarine, and the Ursa Major Star Band ($1,540) mapped with seven flush-set diamonds.';
-  }
-
-  if (q.includes('bracelet') || q.includes('bangle') || q.includes('cuff')) {
-    return 'We recommend the Gemini Twin Stars Bracelet ($2,100), an 18k gold open cuff with dual princess-cut diamonds, or the Lyra Moon Bracelet ($1,380) in 18k Rose Gold accented with natural seed pearls and a marquise diamond.';
-  }
-
-  if (q.includes('earring')) {
-    return 'The Cygnus Celestial Earrings ($1,720) arrange tapered baguette diamonds along a refined cross-wing silhouette in 18k White Gold, catching light with subtle geometric clarity.';
-  }
-
-  if (q.includes('two skies') || q.includes('shared') || q.includes('bond') || q.includes('couple') || q.includes('pair') || q.includes('gift')) {
-    return 'Our "Two Skies, One Moon" experience pairs two individuals’ birth dates to reveal both constellations united under a shared lunar phase, accompanied by The Shared Moon Set with a 10% paired atelier privilege. You may also compose custom complementary pairings—such as Crescent Moon + Full Moon or Wave + Pearl—in the Bond Builder.';
-  }
-
-  if (q.includes('constellation') || q.includes('birth') || q.includes('sky') || q.includes('moon')) {
-    return 'In our "Find the piece written for your sky" experience, entering your date of birth reveals your natal constellation—such as Orion, Gemini, Cassiopeia, Pisces, or Scorpio—and exact lunar phase. Each alignment pairs naturally with bespoke pieces from The Lunar Constellation Collection.';
-  }
-
-  if (q.includes('order') || q.includes('shipping') || q.includes('delivery') || q.includes('return') || q.includes('warranty')) {
-    return 'Every Célune commission includes complimentary armored white-glove courier delivery, a 30-day Solstice exchange privilege, and a lifetime diamond and pearl warranty. You can track crafting progress anytime inside your Account under Orders and your Celestial Archive.';
-  }
-
-  if (q.includes('price') || q.includes('discount') || q.includes('code') || q.includes('promo')) {
-    return 'Our creations range from $1,380 for the Lyra Moon Bracelet to $2,450 for the Platinum 950 Cassiopeia Star Necklace. You may apply atelier privilege code LUNAR10 in your Atelier Bag for a 10% privilege, or enjoy 10% automatically on paired Bond sets.';
-  }
-
-  return 'Welcome to Célune Haute Joaillerie. Our creations unite astrometric constellations with the quiet movement of moonlight on water—from the signature Orion Crescent Necklace ($1,850) to bespoke Two Skies, One Moon pairings. Would you like a recommendation by silhouette, constellation, or gift occasion?';
+interface ChatHistoryTurn {
+  sender: 'user' | 'bot';
+  text: string;
 }
 
-async function generateAtelierFallbackReply(message: string): Promise<string> {
+async function generateGeminiReply(
+  message: string,
+  history: ChatHistoryTurn[],
+  clientContext?: string
+): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
-    try {
-      const ai = new GoogleGenAI({ apiKey });
-      const result = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: message,
-        config: {
-          systemInstruction: CELUNE_CATALOG_CONTEXT,
-          temperature: 0.6,
-          maxOutputTokens: 280,
-        },
-      });
-      if (result.text && result.text.trim()) {
-        return result.text.trim();
-      }
-    } catch {
-      // Fall through cleanly to deterministic catalog responder
-    }
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
   }
-  return generateLocalAtelierReply(message);
+
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const recentTurns = history.slice(-8);
+    const inputBlocks = [
+      ...recentTurns.map((turn) => ({
+        type: (turn.sender === 'user' ? 'user_input' : 'model_output') as 'user_input' | 'model_output',
+        content: [{ type: 'text' as const, text: turn.text }],
+      })),
+      {
+        type: 'user_input' as const,
+        content: [{ type: 'text' as const, text: message }],
+      },
+    ];
+
+    const systemInstruction = clientContext
+      ? `${CELUNE_CATALOG_CONTEXT}\n\nClient Context:\n${clientContext}`
+      : CELUNE_CATALOG_CONTEXT;
+
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
+        input: inputBlocks,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'minimal' },
+        store: false,
+      }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000)),
+    ]);
+
+    const reply = interaction.output_text?.trim();
+    return reply || null;
+  } catch {
+    return null;
+  }
 }
 
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json({ limit: '32kb' }));
+  app.use(express.json({ limit: '64kb' }));
 
   app.post('/api/concierge', async (req, res) => {
     const rawMessage = req.body?.message;
     const rawSessionId = req.body?.sessionId;
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+    const rawClientContext = typeof req.body?.clientContext === 'string' ? req.body.clientContext.slice(0, 600) : '';
 
     if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
       res.status(400).json({ error: 'Please enter a message for the Célune Concierge.' });
@@ -164,9 +161,25 @@ async function startServer() {
         ? rawSessionId.trim().slice(0, 128)
         : `celune-session-${Date.now()}`;
 
-    const configuredWebhook = process.env.N8N_CHAT_WEBHOOK_URL?.trim() || DEFAULT_N8N_WEBHOOK_URL;
+    const history: ChatHistoryTurn[] = rawHistory
+      .filter(
+        (item: unknown): item is ChatHistoryTurn =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          ((item as ChatHistoryTurn).sender === 'user' || (item as ChatHistoryTurn).sender === 'bot') &&
+          typeof (item as ChatHistoryTurn).text === 'string' &&
+          (item as ChatHistoryTurn).text.trim().length > 0
+      )
+      .slice(-8)
+      .map((item: ChatHistoryTurn) => ({
+        sender: item.sender,
+        text: item.text.trim().slice(0, 1000),
+      }));
 
-    if (isSafeExternalHttpsUrl(configuredWebhook)) {
+    const configuredWebhook = process.env.N8N_CHAT_WEBHOOK_URL?.trim() || DEFAULT_N8N_WEBHOOK_URL;
+    const shouldTryN8n = Date.now() >= n8nUnavailableUntil;
+
+    if (shouldTryN8n && isSafeExternalHttpsUrl(configuredWebhook)) {
       try {
         const webhookRes = await fetch(configuredWebhook, {
           method: 'POST',
@@ -184,7 +197,7 @@ async function startServer() {
               source: 'web_storefront',
             },
           }),
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(2500),
         });
 
         if (webhookRes.ok) {
@@ -197,14 +210,23 @@ async function startServer() {
             res.json({ reply, source: 'n8n' });
             return;
           }
+        } else {
+          // Avoid blocking every chat turn for an offline/404 webhook
+          n8nUnavailableUntil = Date.now() + 60_000;
         }
       } catch {
-        // n8n instance unreachable or timed out; fall through gracefully
+        n8nUnavailableUntil = Date.now() + 60_000;
       }
     }
 
-    const fallbackReply = await generateAtelierFallbackReply(message);
-    res.json({ reply: fallbackReply, source: 'atelier' });
+    const geminiReply = await generateGeminiReply(message, history, rawClientContext);
+    if (geminiReply) {
+      res.json({ reply: geminiReply, source: 'gemini' });
+      return;
+    }
+
+    // Signal client to use rich local catalog + astrometric responder seamlessly
+    res.json({ reply: '', source: 'local-catalog' });
   });
 
   if (process.env.NODE_ENV !== 'production') {

@@ -75,15 +75,19 @@ export const MoonPhaseDisplay: React.FC<MoonPhaseDisplayProps> = ({
       );
     }
 
-    // Default to Gibbous
+    // Gibbous (Waxing or Waning)
+    const isWaxingGibbous = name.includes('waxing');
     return (
       <g>
         <circle cx="50" cy="50" r="45" fill="#0B1220" />
         <path
-          d="M 50 5 A 45 45 0 0 1 50 95 A 25 45 0 0 0 50 5 Z"
+          d={
+            isWaxingGibbous
+              ? 'M 50 5 A 45 45 0 0 1 50 95 A 22 45 0 0 1 50 5 Z'
+              : 'M 50 5 A 45 45 0 0 0 50 95 A 22 45 0 0 0 50 5 Z'
+          }
           fill="url(#full-moon-grad)"
         />
-        <circle cx="50" cy="50" r="45" fill="url(#full-moon-grad)" opacity={0.65} />
       </g>
     );
   };

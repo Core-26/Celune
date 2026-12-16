@@ -10,23 +10,25 @@ export const CartDrawer: React.FC = () => {
     removeFromCart,
     updateQuantity,
     cartSubtotal,
+    promoDiscountPercent,
+    applyPromoCode,
     openProductDetail,
     setIsCheckoutOpen
   } = useShop();
 
   const [promoCode, setPromoCode] = useState('');
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [promoError, setPromoError] = useState(false);
 
   if (!isCartOpen) return null;
 
-  const discountAmount = promoApplied ? Math.round(cartSubtotal * 0.1) : 0;
+  const promoApplied = promoDiscountPercent > 0;
+  const discountAmount = promoApplied ? Math.round(cartSubtotal * (promoDiscountPercent / 100)) : 0;
   const finalTotal = cartSubtotal - discountAmount;
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
-    if (promoCode.trim().toUpperCase() === 'LUNAR10' || promoCode.trim().toUpperCase() === 'CELUNE') {
-      setPromoApplied(true);
-    }
+    const ok = applyPromoCode(promoCode);
+    setPromoError(!ok);
   };
 
   const handleProceedToCheckout = () => {
@@ -156,7 +158,10 @@ export const CartDrawer: React.FC = () => {
                         type="text"
                         placeholder="Atelier code (Try: LUNAR10)"
                         value={promoCode}
-                        onChange={(e) => setPromoCode(e.target.value)}
+                        onChange={(e) => {
+                          setPromoCode(e.target.value);
+                          if (promoError) setPromoError(false);
+                        }}
                         className="w-full bg-[#0B101E] border border-white/15 pl-9 pr-3 py-2 text-xs text-[#F8F9FA] placeholder:text-[#475569] uppercase focus:outline-none focus:border-[#D6B27C]"
                       />
                     </div>
@@ -169,7 +174,12 @@ export const CartDrawer: React.FC = () => {
                   </div>
                   {promoApplied && (
                     <p className="text-[11px] text-[#D6B27C] mt-1.5 font-light">
-                      ✦ 10% Lunar Atelier privilege applied
+                      ✦ {promoDiscountPercent}% Lunar Atelier privilege applied
+                    </p>
+                  )}
+                  {promoError && (
+                    <p className="text-[11px] text-rose-400 mt-1.5 font-light">
+                      Unrecognized code. Try LUNAR10 or CELUNE.
                     </p>
                   )}
                 </form>

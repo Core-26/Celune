@@ -19,14 +19,25 @@ export const BondBuilder: React.FC = () => {
   const [engraving1, setEngraving1] = useState('Until the stars align');
   const [engraving2, setEngraving2] = useState('Beneath one moon');
 
-  // Select appropriate products based on theme and type
-  const piece1Product: Product = PRODUCTS.find(
-    (p) => p.category === piece1Type
-  ) || PRODUCTS[0];
+  const themeCollectionMap: Record<string, string[]> = {
+    Moon: ['moon', 'constellations'],
+    Stars: ['constellations', 'bonds'],
+    Water: ['water', 'moon'],
+    Constellation: ['constellations', 'bonds'],
+    Tides: ['water', 'bonds'],
+  };
 
-  const piece2Product: Product = PRODUCTS.find(
-    (p) => p.category === piece2Type && p.id !== piece1Product.id
-  ) || PRODUCTS[3];
+  const preferredCollections = themeCollectionMap[theme] || ['moon', 'constellations'];
+
+  const pickByCategoryAndTheme = (cat: 'necklace' | 'bracelet' | 'ring' | 'pendant', excludeId?: string): Product => {
+    const byCat = PRODUCTS.filter((p) => p.category === cat && p.id !== excludeId);
+    const byThemeAndCat = byCat.find((p) => preferredCollections.includes(p.collection));
+    return byThemeAndCat || byCat[0] || PRODUCTS.find((p) => p.id !== excludeId) || PRODUCTS[0];
+  };
+
+  // Select appropriate products based on theme and type
+  const piece1Product: Product = pickByCategoryAndTheme(piece1Type);
+  const piece2Product: Product = pickByCategoryAndTheme(piece2Type, piece1Product.id);
 
   const combinedPrice = piece1Product.price + piece2Product.price;
   const pairedDiscount = Math.round(combinedPrice * 0.1);

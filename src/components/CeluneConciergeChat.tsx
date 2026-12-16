@@ -1,14 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Send, Sparkles, RefreshCw } from 'lucide-react';
+import { X, Send, Sparkles, RefreshCw, ArrowRight, ShoppingBag } from 'lucide-react';
+import { useShop } from '../context/ShopContext';
+import { Product } from '../types';
+import {
+  generateClientAtelierReply,
+  findSuggestedProductsForText,
+} from '../utils/conciergeResponder';
 
 interface ChatMessage {
   id: string;
   sender: 'user' | 'bot';
   text: string;
   timestamp: string;
+  suggestedProducts?: Product[];
+  suggestedAction?: {
+    label: string;
+    view: string;
+  };
 }
 
 export const CeluneConciergeChat: React.FC = () => {
+  const {
+    orders,
+    savedConstellation,
+    cartCount,
+    openProductDetail,
+    addToCart,
+    setActiveView,
+  } = useShop();
+
   const [isOpen, setIsOpen] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -28,12 +48,13 @@ export const CeluneConciergeChat: React.FC = () => {
     {
       id: 'welcome-msg',
       sender: 'bot',
-      text: 'Greetings. I am the Célune Atelier Concierge. How may I assist you with our celestial collections, constellation alignments, or custom bond creations today?',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
+      text: 'Greetings. I am the Célune Atelier Concierge. How may I assist you with our celestial collections, your natal constellation, or custom bond creations today?',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
   ]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,8 +63,26 @@ export const CeluneConciergeChat: React.FC = () => {
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
+      setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [messages, isOpen]);
+
+  const buildClientContextSummary = () => {
+    const parts: string[] = [];
+    if (savedConstellation) {
+      parts.push(
+        `Saved constellation: ${savedConstellation.constellation} (${savedConstellation.moonPhase}, DOB ${savedConstellation.dob}).`
+      );
+    }
+    if (orders.length > 0) {
+      const latest = orders[0];
+      parts.push(
+        `Latest order: ${latest.id} (${latest.status}, $${latest.total.toLocaleString()}, placed ${latest.date}).`
+      );
+    }
+    parts.push(`Current bag items: ${cartCount}.`);
+    return parts.join(' ');
+  };
 
   const sendText = async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -53,52 +92,71 @@ export const CeluneConciergeChat: React.FC = () => {
       id: `user-${Date.now()}`,
       sender: 'user',
       text: trimmed,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
+
+    const priorHistory = messages
+      .filter((m) => m.id !== 'welcome-msg')
+      .slice(-8)
+      .map((m) => ({ sender: m.sender, text: m.text }));
 
     setMessages((prev) => [...prev, userMsg]);
     setInputMessage('');
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/concierge', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          message: trimmed,
-          sessionId
-        })
+      const localResult = generateClientAtelierReply(trimmed, {
+        orders,
+        savedConstellation,
       });
 
-      if (!response.ok) {
-        throw new Error(`Concierge status ${response.status}`);
+      let botText = '';
+      let suggestedProducts = localResult.suggestedProducts;
+      let suggestedAction = localResult.suggestedAction;
+
+      try {
+        const response = await fetch('/api/concierge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            message: trimmed,
+            sessionId,
+            history: priorHistory,
+            clientContext: buildClientContextSummary(),
+          }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (typeof data?.reply === 'string' && data.reply.trim()) {
+            botText = data.reply.trim().replace(/\*\*(.*?)\*\*/g, '$1').replace(/^\s*\*\s+/gm, '• ');
+            const fromReply = findSuggestedProductsForText(`${trimmed} ${botText}`);
+            if (fromReply.length > 0) {
+              suggestedProducts = fromReply;
+            }
+          }
+        }
+      } catch {
+        // Static hosting or offline fallback handled seamlessly below
       }
 
-      const data = await response.json();
-      const botResponseText =
-        typeof data?.reply === 'string' && data.reply.trim()
-          ? data.reply.trim()
-          : 'Thank you for consulting Célune. How else may I assist your celestial discovery?';
+      if (!botText) {
+        botText = localResult.reply;
+      }
 
       const botMsg: ChatMessage = {
         id: `bot-${Date.now()}`,
         sender: 'bot',
-        text: botResponseText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        text: botText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        suggestedProducts: suggestedProducts.length > 0 ? suggestedProducts : undefined,
+        suggestedAction,
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    } catch {
-      const fallbackMsg: ChatMessage = {
-        id: `bot-fallback-${Date.now()}`,
-        sender: 'bot',
-        text: 'Our atelier connection is momentarily quiet. You may explore our Signature Lunar Constellation Collection or use the Two Skies, One Moon builder directly above.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
     } finally {
       setIsLoading(false);
     }
@@ -115,18 +173,24 @@ export const CeluneConciergeChat: React.FC = () => {
         id: `welcome-${Date.now()}`,
         sender: 'bot',
         text: 'The conversation has been reset. How may I assist your celestial journey?',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
     ]);
   };
 
+  const handleNavigateAction = (view: string) => {
+    setActiveView(view);
+    setIsOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <div className="fixed bottom-6 right-6 z-50 select-none">
+    <div className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 select-none ${isOpen ? 'z-50' : 'z-40'}`}>
       {/* Trigger Button */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-3 px-5 py-3.5 bg-[#0D1322] border border-[#D6B27C]/50 text-[#F8F9FA] hover:text-[#D6B27C] hover:border-[#D6B27C] shadow-2xl shadow-black/80 transition-all duration-300 backdrop-blur-md cursor-pointer"
+          className="group relative flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0D1322] border border-[#D6B27C]/50 text-[#F8F9FA] hover:text-[#D6B27C] hover:border-[#D6B27C] shadow-2xl shadow-black/80 transition-all duration-300 backdrop-blur-md cursor-pointer"
           aria-label="Open Célune Atelier Concierge"
         >
           <div className="relative">
@@ -144,7 +208,7 @@ export const CeluneConciergeChat: React.FC = () => {
 
       {/* Floating Luxury Chat Window */}
       {isOpen && (
-        <div className="w-[360px] sm:w-[410px] h-[580px] max-h-[85vh] bg-[#070B14] border border-[#D6B27C]/35 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl animate-fadeIn">
+        <div className="w-[calc(100vw-2rem)] sm:w-[410px] h-[560px] max-h-[82vh] bg-[#070B14] border border-[#D6B27C]/35 shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl animate-fadeIn">
           {/* Header */}
           <div className="p-4 bg-[#0B101E] border-b border-white/[0.08] flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -166,6 +230,7 @@ export const CeluneConciergeChat: React.FC = () => {
               <button
                 onClick={handleClearHistory}
                 title="Restart conversation"
+                aria-label="Restart conversation"
                 className="p-1.5 hover:text-[#D6B27C] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -173,6 +238,7 @@ export const CeluneConciergeChat: React.FC = () => {
               <button
                 onClick={() => setIsOpen(false)}
                 title="Close chat"
+                aria-label="Close chat"
                 className="p-1.5 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -186,8 +252,8 @@ export const CeluneConciergeChat: React.FC = () => {
             {[
               'Recommend a necklace',
               'Two Skies, One Moon set',
-              'What is my constellation?',
-              'Order status'
+              'My birthday is May 18',
+              'Order status',
             ].map((chip) => (
               <button
                 key={chip}
@@ -202,20 +268,77 @@ export const CeluneConciergeChat: React.FC = () => {
           </div>
 
           {/* Messages Flow */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#070B14]/95 text-xs">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#070B14]/95 text-xs select-text">
             {messages.map((msg) => (
               <div
                 key={msg.id}
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] p-3.5 leading-relaxed font-light ${
+                  className={`max-w-[88%] p-3.5 leading-relaxed font-light ${
                     msg.sender === 'user'
                       ? 'bg-[#D6B27C]/20 border border-[#D6B27C]/40 text-[#F8F9FA]'
                       : 'bg-[#0B101E] border border-white/10 text-[#CBD5E1]'
                   }`}
                 >
                   <p className="whitespace-pre-wrap">{msg.text}</p>
+
+                  {/* Interactive Suggested Products inside Bot Reply */}
+                  {msg.sender === 'bot' && msg.suggestedProducts && msg.suggestedProducts.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-white/[0.08] space-y-2">
+                      {msg.suggestedProducts.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-2.5 p-2 bg-[#070B14] border border-white/10 hover:border-[#D6B27C]/40 transition-colors"
+                        >
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            onClick={() => {
+                              setIsOpen(false);
+                              openProductDetail(p);
+                            }}
+                            className="w-10 h-10 object-cover cursor-pointer shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p
+                              onClick={() => {
+                                setIsOpen(false);
+                                openProductDetail(p);
+                              }}
+                              className="font-serif text-xs text-[#F8F9FA] truncate cursor-pointer hover:text-[#D6B27C]"
+                            >
+                              {p.name}
+                            </p>
+                            <p className="font-mono text-[10px] text-[#94A3B8]">
+                              ${p.price.toLocaleString()} · {p.constellation}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addToCart(p)}
+                            className="px-2 py-1 bg-[#D6B27C] hover:bg-[#E5C79A] text-[#070B14] text-[10px] uppercase tracking-wider font-medium flex items-center gap-1 shrink-0 cursor-pointer"
+                            title={`Add ${p.name} to bag`}
+                          >
+                            <ShoppingBag className="w-3 h-3" />
+                            <span>Add</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Quick Navigation Shortcut */}
+                  {msg.sender === 'bot' && msg.suggestedAction && (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigateAction(msg.suggestedAction!.view)}
+                      className="mt-3 inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#D6B27C] hover:text-[#F8F9FA] transition-colors cursor-pointer"
+                    >
+                      <span>{msg.suggestedAction.label}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
                 <span className="text-[9px] text-[#64748B] mt-1 px-1 font-mono">{msg.timestamp}</span>
               </div>
@@ -234,8 +357,9 @@ export const CeluneConciergeChat: React.FC = () => {
           {/* Message Input Bar */}
           <form onSubmit={handleSendMessage} className="p-3 bg-[#0B101E] border-t border-white/[0.08] flex items-center gap-2">
             <input
+              ref={inputRef}
               type="text"
-              placeholder="Ask about jewels, pairings, or constellations..."
+              placeholder="Ask about jewels, birth dates, or pairings..."
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               disabled={isLoading}
